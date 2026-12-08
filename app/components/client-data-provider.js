@@ -2,13 +2,17 @@
 
 import { createContext, useContext, useState } from "react";
 import { initialClients } from "../data/clients";
+import { initialSites } from "../data/sites";
+import { initialExtinguisherGroups } from "../data/extinguisher-groups";
 
 const ClientDataContext = createContext(null);
 
 export default function ClientDataProvider({ children }) {
   const [clients, setClients] = useState(initialClients);
+  const [sites, setSites] = useState(initialSites);
+  const [extinguisherGroups, setExtinguisherGroups] = useState(initialExtinguisherGroups);
 
-  return <ClientDataContext.Provider value={{ clients, setClients }}>{children}</ClientDataContext.Provider>;
+  return <ClientDataContext.Provider value={{ clients, setClients, sites, setSites, extinguisherGroups, setExtinguisherGroups }}>{children}</ClientDataContext.Provider>;
 }
 
 export function useClients() {

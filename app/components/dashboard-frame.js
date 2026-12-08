@@ -37,7 +37,7 @@ function NavItem({ item, activeNav, setActiveNav, mobile = false }) {
   const label = mobile ? item.label === "Sites / Buildings" ? "Sites" : item.label === "Extinguishers" ? "Groups" : item.label : item.label;
   const content = <><Icon name={item.icon} size={mobile ? 18 : 18}/><span className={mobile ? "" : "nav-label"}>{label}</span>{!mobile && item.count && <span className="nav-count">{item.count}</span>}</>;
   const aria = { className, "aria-current": activeNav === item.label ? "page" : undefined };
-  const route = item.label === "Dashboard" ? "/" : item.label === "Clients" ? "/clients" : item.label === "Sites / Buildings" ? "/sites" : null;
+  const route = item.label === "Dashboard" ? "/" : item.label === "Clients" ? "/clients" : item.label === "Sites / Buildings" ? "/sites" : item.label === "Extinguishers" ? "/extinguisher-groups" : null;
   if (route) {
     return <Link {...aria} href={route} aria-label={item.label}>{content}</Link>;
   }

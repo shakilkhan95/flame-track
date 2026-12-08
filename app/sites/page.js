@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import DashboardFrame, { Icon } from "../components/dashboard-frame";
 import { useClients } from "../components/client-data-provider";
-import { initialSites } from "../data/sites";
 
 function BuildingStatus({ status }) {
   return <span className={`client-status ${status.toLowerCase()}`}><i/>{status}</span>;
@@ -102,8 +101,7 @@ function BuildingDetails({ site, client, onClose, onEdit, onToggleArchive }) {
 }
 
 export default function SitesPage() {
-  const { clients, setClients } = useClients();
-  const [sites, setSites] = useState(initialSites);
+  const { clients, setClients, sites, setSites, setExtinguisherGroups } = useClients();
   const [activeNav, setActiveNav] = useState("Sites / Buildings");
   const [statusFilter, setStatusFilter] = useState("All");
   const [clientFilter, setClientFilter] = useState("All clients");
@@ -138,6 +136,7 @@ export default function SitesPage() {
           : client.id === data.clientId
             ? { ...client, sites: client.sites + 1 }
             : client));
+        setExtinguisherGroups(current => current.map(group => group.siteId === formSite.id ? { ...group, clientId: data.clientId } : group));
       }
       setNotice(`${data.name} was updated.`);
     } else {
