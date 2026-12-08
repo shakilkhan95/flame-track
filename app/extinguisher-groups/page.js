@@ -3,44 +3,12 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import DashboardFrame, { Icon } from "../components/dashboard-frame";
 import { useClients } from "../components/client-data-provider";
+import { formatMaintenanceDate, getMaintenanceStatus, getMuscatToday, getServerDateSnapshot, subscribeToMuscatDate } from "../lib/maintenance";
 
 const extinguisherTypes = ["Dry Powder", "CO2", "Foam", "Water", "Other"];
 const serviceTypes = ["Replacement", "Refill", "Inspection", "Maintenance"];
 const capacitySuggestions = ["1 KG", "2 KG", "4 KG", "5 KG", "6 KG", "9 KG", "12 KG", "25 KG", "2 L", "6 L", "9 L"];
 const statusOptions = ["Overdue", "Due Today", "Upcoming", "Later", "Unscheduled"];
-
-function muscatToday() {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const get = type => parts.find(part => part.type === type)?.value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
-function subscribeToDate() {
-  return () => {};
-}
-
-function serverDateSnapshot() {
-  return "2026-12-08";
-}
-
-function maintenanceStatus(dueDate, today = muscatToday()) {
-  if (!dueDate) return "Unscheduled";
-  const [dueYear, dueMonth, dueDay] = dueDate.split("-").map(Number);
-  const [todayYear, todayMonth, todayDay] = today.split("-").map(Number);
-  const due = Date.UTC(dueYear, dueMonth - 1, dueDay);
-  const current = Date.UTC(todayYear, todayMonth - 1, todayDay);
-  const days = Math.round((due - current) / 86_400_000);
-  if (days < 0) return "Overdue";
-  if (days === 0) return "Due Today";
-  if (days <= 30) return "Upcoming";
-  return "Later";
-}
-
-function formatDate(value) {
-  if (!value) return "Not scheduled";
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-}
 
 function GroupStatus({ status }) {
   const tone = status === "Overdue" ? "red" : status === "Due Today" ? "orange" : status === "Upcoming" ? "blue" : status === "Later" ? "green" : "gray";
@@ -72,8 +40,8 @@ function GroupRow({ group, client, site, status, ...actions }) {
     <td><span className="group-client-cell">{client?.company || client?.name || "Client unavailable"}<small>{client?.name}</small></span></td>
     <td><span className="group-building-cell">{site?.name || "Building unavailable"}<small>{site?.address}</small></span></td>
     <td>{group.location || <span className="empty-value">—</span>}</td>
-    <td>{formatDate(group.lastServiceDate)}</td>
-    <td>{formatDate(group.nextDueDate)}</td>
+    <td>{formatMaintenanceDate(group.lastServiceDate)}</td>
+    <td>{formatMaintenanceDate(group.nextDueDate)}</td>
     <td><GroupStatus status={status}/></td>
     <td><GroupActions group={group} {...actions}/></td>
   </tr>;
@@ -83,7 +51,7 @@ function GroupCard({ group, client, site, status, ...actions }) {
   return <article className="extinguisher-mobile-card">
     <div className="group-mobile-head"><span className="group-mobile-type"><span className="group-equipment-icon"><Icon name="extinguisher" size={17}/></span><span><b>{group.extinguisherType}</b><small>{group.capacity} · {group.quantity} extinguishers</small></span></span><GroupStatus status={status}/></div>
     <div className="group-mobile-client"><b>{client?.company || client?.name || "Client unavailable"}</b><span>{client?.name}</span><small>{site?.name || "Building unavailable"}</small></div>
-    <div className="group-mobile-details"><span><small>Location</small><b>{group.location || "Not specified"}</b></span><span><small>Last service</small><b>{formatDate(group.lastServiceDate)}</b></span><span><small>Next due</small><b>{formatDate(group.nextDueDate)}</b></span></div>
+    <div className="group-mobile-details"><span><small>Location</small><b>{group.location || "Not specified"}</b></span><span><small>Last service</small><b>{formatMaintenanceDate(group.lastServiceDate)}</b></span><span><small>Next due</small><b>{formatMaintenanceDate(group.nextDueDate)}</b></span></div>
     <GroupActions group={group} {...actions}/>
   </article>;
 }
@@ -144,7 +112,7 @@ function GroupForm({ group, clients, sites, onClose, onSave }) {
 }
 
 function ServiceUpdateForm({ group, onClose, onSave }) {
-  const [form, setForm] = useState({ lastServiceType: group.lastServiceType || "", lastServiceDate: muscatToday(), nextDueDate: group.nextDueDate || "", quantityServiced: String(group.quantity) });
+  const [form, setForm] = useState({ lastServiceType: group.lastServiceType || "", lastServiceDate: getMuscatToday(), nextDueDate: group.nextDueDate || "", quantityServiced: String(group.quantity) });
   const [error, setError] = useState("");
   const update = event => setForm(current => ({ ...current, [event.target.name]: event.target.value }));
 
@@ -175,7 +143,7 @@ function GroupDetails({ group, client, site, status, onClose, onEdit, onUpdateSe
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
     <section className="client-modal details-modal" role="dialog" aria-modal="true" aria-labelledby="group-detail-title">
       <header className="modal-header"><div className="details-person"><span className="site-icon large-site-icon"><Icon name="extinguisher" size={20}/></span><div><span className="modal-kicker">GROUP DETAILS</span><h2 id="group-detail-title">{group.extinguisherType} · {group.capacity}</h2><p>{group.quantity} extinguishers · {site?.name || "Building unavailable"}</p></div></div><button type="button" className="modal-close" onClick={onClose} aria-label="Close details">×</button></header>
-      <div className="detail-grid"><div><span>Client</span><b>{client?.company || client?.name || "Client unavailable"}</b></div><div><span>Building / site</span><b>{site?.name || "Building unavailable"}</b></div><div><span>Location / floor</span><b>{group.location || "Not specified"}</b></div><div><span>Maintenance status</span><GroupStatus status={status}/></div><div><span>Last service</span><b>{group.lastServiceType || "Not recorded"}{group.lastServiceDate ? ` · ${formatDate(group.lastServiceDate)}` : ""}</b></div><div><span>Next due date</span><b>{formatDate(group.nextDueDate)}</b></div><div className="detail-notes"><span>Notes</span><p>{group.notes || "No notes added."}</p></div></div>
+      <div className="detail-grid"><div><span>Client</span><b>{client?.company || client?.name || "Client unavailable"}</b></div><div><span>Building / site</span><b>{site?.name || "Building unavailable"}</b></div><div><span>Location / floor</span><b>{group.location || "Not specified"}</b></div><div><span>Maintenance status</span><GroupStatus status={status}/></div><div><span>Last service</span><b>{group.lastServiceType || "Not recorded"}{group.lastServiceDate ? ` · ${formatMaintenanceDate(group.lastServiceDate)}` : ""}</b></div><div><span>Next due date</span><b>{formatMaintenanceDate(group.nextDueDate)}</b></div><div className="detail-notes"><span>Notes</span><p>{group.notes || "No notes added."}</p></div></div>
       <div className="modal-footer">{group.archived ? <button type="button" className="secondary-button" onClick={() => onToggleArchive(group.id)}>Restore group</button> : <><button type="button" className="secondary-button" onClick={() => onToggleArchive(group.id)}>Archive group</button><button type="button" className="secondary-button" onClick={() => onUpdateService(group)}>Update service</button></>}<span className="footer-spacer"/><button type="button" className="secondary-button" onClick={onClose}>Close</button><button type="button" className="primary-button" onClick={() => onEdit(group)}>Edit group</button></div>
     </section>
   </div>;
@@ -194,14 +162,14 @@ export default function ExtinguisherGroupsPage() {
   const [serviceGroup, setServiceGroup] = useState(null);
   const [detailGroup, setDetailGroup] = useState(null);
   const [notice, setNotice] = useState("");
-  const today = useSyncExternalStore(subscribeToDate, muscatToday, serverDateSnapshot);
+  const today = useSyncExternalStore(subscribeToMuscatDate, getMuscatToday, getServerDateSnapshot);
 
   const activeGroups = useMemo(() => groups.filter(group => !group.archived), [groups]);
   const groupCounts = useMemo(() => {
     const counts = { quantity: 0, groups: activeGroups.length, overdue: 0, today: 0, upcoming: 0 };
     activeGroups.forEach(group => {
       counts.quantity += group.quantity;
-      const status = maintenanceStatus(group.nextDueDate, today);
+      const status = getMaintenanceStatus(group.nextDueDate, today);
       if (status === "Overdue") counts.overdue += 1;
       if (status === "Due Today") counts.today += 1;
       if (status === "Upcoming") counts.upcoming += 1;
@@ -215,14 +183,14 @@ export default function ExtinguisherGroupsPage() {
     return groups.filter(group => {
       const client = clients.find(item => item.id === group.clientId);
       const site = sites.find(item => item.id === group.siteId);
-      const status = maintenanceStatus(group.nextDueDate, today);
+      const status = getMaintenanceStatus(group.nextDueDate, today);
       return group.archived === (scope === "Archived")
         && (clientFilter === "All clients" || String(group.clientId) === clientFilter)
         && (siteFilter === "All buildings" || String(group.siteId) === siteFilter)
         && (typeFilter === "All types" || group.extinguisherType === typeFilter)
         && (statusFilter === "All statuses" || status === statusFilter)
         && (!query || [client?.name || "", client?.company || "", site?.name || "", group.location || ""].some(value => value.toLowerCase().includes(query)));
-    }).map(group => ({ group, client: clients.find(item => item.id === group.clientId), site: sites.find(item => item.id === group.siteId), status: maintenanceStatus(group.nextDueDate, today) }));
+    }).map(group => ({ group, client: clients.find(item => item.id === group.clientId), site: sites.find(item => item.id === group.siteId), status: getMaintenanceStatus(group.nextDueDate, today) }));
   }, [groups, clients, sites, scope, clientFilter, siteFilter, typeFilter, statusFilter, search, today]);
 
   function changeClientFilter(value) {
@@ -330,6 +298,6 @@ export default function ExtinguisherGroupsPage() {
     </section>
     {formGroup !== undefined && <GroupForm key={formGroup?.id || "new-group"} group={formGroup} clients={clients} sites={sites} onClose={() => setFormGroup(undefined)} onSave={saveGroup}/>}
     {serviceGroup && <ServiceUpdateForm key={serviceGroup.id} group={serviceGroup} onClose={() => setServiceGroup(null)} onSave={saveService}/>}
-    {detailGroup && <GroupDetails group={detailGroup} client={clients.find(client => client.id === detailGroup.clientId)} site={sites.find(site => site.id === detailGroup.siteId)} status={maintenanceStatus(detailGroup.nextDueDate, today)} onClose={() => setDetailGroup(null)} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>}
+    {detailGroup && <GroupDetails group={detailGroup} client={clients.find(client => client.id === detailGroup.clientId)} site={sites.find(site => site.id === detailGroup.siteId)} status={getMaintenanceStatus(detailGroup.nextDueDate, today)} onClose={() => setDetailGroup(null)} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>}
   </DashboardFrame>;
 }
