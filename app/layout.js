@@ -1,4 +1,5 @@
 import "./globals.css";
+import ClientDataProvider from "./components/client-data-provider";
 
 export const metadata = {
   title: "FlameTrack — Fire Safety Maintenance",
@@ -8,7 +9,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><ClientDataProvider>{children}</ClientDataProvider></body>
     </html>
   );
 }

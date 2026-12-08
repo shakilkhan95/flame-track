@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import DashboardFrame, { Icon } from "../components/dashboard-frame";
-import { initialClients } from "../data/clients";
+import { useClients } from "../components/client-data-provider";
 
 const blankClient = { name: "", company: "", phone: "+968 ", email: "", notes: "" };
 
@@ -94,7 +94,7 @@ function ClientDetails({ client, onClose, onEdit, onToggleArchive }) {
 }
 
 export default function ClientsPage() {
-  const [clients, setClients] = useState(initialClients);
+  const { clients, setClients } = useClients();
   const [activeNav, setActiveNav] = useState("Clients");
   const [filter, setFilter] = useState("All clients");
   const [search, setSearch] = useState("");

@@ -21,6 +21,7 @@ const iconPaths = {
   check: <path d="m5 12 4 4L19 6"/>,
   archive: <><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></>,
   phone: <><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 8.9a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.8 2.1Z"/></>,
+  link: <><path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/></>,
 };
 
 export function Icon({ name, size = 18, className = "" }) {
@@ -36,8 +37,9 @@ function NavItem({ item, activeNav, setActiveNav, mobile = false }) {
   const label = mobile ? item.label === "Sites / Buildings" ? "Sites" : item.label === "Extinguishers" ? "Groups" : item.label : item.label;
   const content = <><Icon name={item.icon} size={mobile ? 18 : 18}/><span className={mobile ? "" : "nav-label"}>{label}</span>{!mobile && item.count && <span className="nav-count">{item.count}</span>}</>;
   const aria = { className, "aria-current": activeNav === item.label ? "page" : undefined };
-  if (item.label === "Dashboard" || item.label === "Clients") {
-    return <Link {...aria} href={item.label === "Dashboard" ? "/" : "/clients"} aria-label={item.label}>{content}</Link>;
+  const route = item.label === "Dashboard" ? "/" : item.label === "Clients" ? "/clients" : item.label === "Sites / Buildings" ? "/sites" : null;
+  if (route) {
+    return <Link {...aria} href={route} aria-label={item.label}>{content}</Link>;
   }
   return <button {...aria} type="button" onClick={() => setActiveNav(item.label)}>{content}</button>;
 }
