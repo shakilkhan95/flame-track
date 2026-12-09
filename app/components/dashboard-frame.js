@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { navigation } from "../data/dashboard";
+import { useClients } from "./client-data-provider";
+import { formatMaintenanceDate, getMuscatToday, getServerDateSnapshot, subscribeToMuscatDate } from "../lib/maintenance";
 
 const iconPaths = {
   grid: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></>,
@@ -37,26 +40,28 @@ function NavItem({ item, activeNav, setActiveNav, mobile = false }) {
   const label = mobile ? item.label === "Sites / Buildings" ? "Sites" : item.label === "Extinguishers" ? "Groups" : item.label : item.label;
   const content = <><Icon name={item.icon} size={mobile ? 18 : 18}/><span className={mobile ? "" : "nav-label"}>{label}</span>{!mobile && item.count && <span className="nav-count">{item.count}</span>}</>;
   const aria = { className, "aria-current": activeNav === item.label ? "page" : undefined };
-  const route = item.label === "Dashboard" ? "/" : item.label === "Clients" ? "/clients" : item.label === "Sites / Buildings" ? "/sites" : item.label === "Extinguishers" ? "/extinguisher-groups" : item.label === "Reminders" ? "/reminders" : null;
+  const route = item.label === "Dashboard" ? "/" : item.label === "Clients" ? "/clients" : item.label === "Sites / Buildings" ? "/sites" : item.label === "Extinguishers" ? "/extinguisher-groups" : item.label === "Reminders" ? "/reminders" : item.label === "Settings" ? "/settings" : null;
   if (route) {
     return <Link {...aria} href={route} aria-label={item.label}>{content}</Link>;
   }
   return <button {...aria} type="button" onClick={() => setActiveNav(item.label)}>{content}</button>;
 }
 
-function Sidebar({ activeNav, setActiveNav }) {
+function Sidebar({ activeNav, setActiveNav, technicianProfile }) {
+  const initials = technicianProfile.name.split(" ").filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
   return <aside className="sidebar">
     <Logo/>
     <div className="nav-caption">WORKSPACE</div>
     <nav className="side-nav" aria-label="Main navigation">{navigation.map(item => <NavItem key={item.label} item={item} activeNav={activeNav} setActiveNav={setActiveNav}/>)}</nav>
     <div className="sidebar-bottom"><div className="sidebar-location"><span className="location-mark"><Icon name="map" size={14}/></span><span>Muscat, Oman<small>Local time · GST</small></span></div>
-      <button className="account-button" type="button"><span className="avatar">JD</span><span className="account-copy"><b>Jordan Davis</b><small>Fire safety technician</small></span><Icon name="more" size={17}/></button>
+      <button className="account-button" type="button"><span className="avatar">{initials || "FT"}</span><span className="account-copy"><b>{technicianProfile.name}</b><small>Fire safety technician</small></span><Icon name="more" size={17}/></button>
     </div>
   </aside>;
 }
 
-function Header({ activeNav }) {
-  return <header className="topbar"><div className="topbar-context"><span className="mobile-brand"><Logo/></span><span>Workspace</span><span className="crumb-slash">/</span><b>{activeNav}</b></div><div className="topbar-right"><span className="current-date"><Icon name="calendar" size={15}/> Tuesday, 8 December 2026</span><button className="top-icon" type="button" aria-label="Notifications"><Icon name="bell" size={18}/><i/></button><span className="header-avatar">JD</span></div></header>;
+function Header({ activeNav, currentDate, dateFormat, technicianProfile }) {
+  const initials = technicianProfile.name.split(" ").filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  return <header className="topbar"><div className="topbar-context"><span className="mobile-brand"><Logo/></span><span>Workspace</span><span className="crumb-slash">/</span><b>{activeNav}</b></div><div className="topbar-right"><span className="current-date"><Icon name="calendar" size={15}/>{formatMaintenanceDate(currentDate, dateFormat)}</span><button className="top-icon" type="button" aria-label="Notifications"><Icon name="bell" size={18}/><i/></button><span className="header-avatar">{initials || "FT"}</span></div></header>;
 }
 
 function MobileNav({ activeNav, setActiveNav }) {
@@ -64,9 +69,11 @@ function MobileNav({ activeNav, setActiveNav }) {
 }
 
 export default function DashboardFrame({ children, activeNav, setActiveNav }) {
+  const { technicianProfile, preferences } = useClients();
+  const currentDate = useSyncExternalStore(subscribeToMuscatDate, getMuscatToday, getServerDateSnapshot);
   return <main className="dashboard-shell">
-    <Sidebar activeNav={activeNav} setActiveNav={setActiveNav}/>
-    <div className="main-area"><Header activeNav={activeNav}/><div className="content-wrap">{children}</div></div>
+    <Sidebar activeNav={activeNav} setActiveNav={setActiveNav} technicianProfile={technicianProfile}/>
+    <div className="main-area"><Header activeNav={activeNav} currentDate={currentDate} dateFormat={preferences.dateFormat} technicianProfile={technicianProfile}/><div className="content-wrap">{children}</div></div>
     <MobileNav activeNav={activeNav} setActiveNav={setActiveNav}/>
   </main>;
 }

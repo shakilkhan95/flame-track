@@ -33,25 +33,25 @@ function GroupActions({ group, onView, onEdit, onUpdateService, onToggleArchive 
   </div>;
 }
 
-function GroupRow({ group, client, site, status, ...actions }) {
+function GroupRow({ group, client, site, status, dateFormat, ...actions }) {
   return <tr>
     <td><span className="group-type-cell"><b>{group.extinguisherType}</b><small>{group.capacity}</small></span></td>
     <td><b className="group-quantity">{group.quantity}</b></td>
     <td><span className="group-client-cell">{client?.company || client?.name || "Client unavailable"}<small>{client?.name}</small></span></td>
     <td><span className="group-building-cell">{site?.name || "Building unavailable"}<small>{site?.address}</small></span></td>
     <td>{group.location || <span className="empty-value">—</span>}</td>
-    <td>{formatMaintenanceDate(group.lastServiceDate)}</td>
-    <td>{formatMaintenanceDate(group.nextDueDate)}</td>
+    <td>{formatMaintenanceDate(group.lastServiceDate, dateFormat)}</td>
+    <td>{formatMaintenanceDate(group.nextDueDate, dateFormat)}</td>
     <td><GroupStatus status={status}/></td>
     <td><GroupActions group={group} {...actions}/></td>
   </tr>;
 }
 
-function GroupCard({ group, client, site, status, ...actions }) {
+function GroupCard({ group, client, site, status, dateFormat, ...actions }) {
   return <article className="extinguisher-mobile-card">
     <div className="group-mobile-head"><span className="group-mobile-type"><span className="group-equipment-icon"><Icon name="extinguisher" size={17}/></span><span><b>{group.extinguisherType}</b><small>{group.capacity} · {group.quantity} extinguishers</small></span></span><GroupStatus status={status}/></div>
     <div className="group-mobile-client"><b>{client?.company || client?.name || "Client unavailable"}</b><span>{client?.name}</span><small>{site?.name || "Building unavailable"}</small></div>
-    <div className="group-mobile-details"><span><small>Location</small><b>{group.location || "Not specified"}</b></span><span><small>Last service</small><b>{formatMaintenanceDate(group.lastServiceDate)}</b></span><span><small>Next due</small><b>{formatMaintenanceDate(group.nextDueDate)}</b></span></div>
+    <div className="group-mobile-details"><span><small>Location</small><b>{group.location || "Not specified"}</b></span><span><small>Last service</small><b>{formatMaintenanceDate(group.lastServiceDate, dateFormat)}</b></span><span><small>Next due</small><b>{formatMaintenanceDate(group.nextDueDate, dateFormat)}</b></span></div>
     <GroupActions group={group} {...actions}/>
   </article>;
 }
@@ -139,18 +139,18 @@ function ServiceUpdateForm({ group, onClose, onSave }) {
   </div>;
 }
 
-function GroupDetails({ group, client, site, status, onClose, onEdit, onUpdateService, onToggleArchive }) {
+function GroupDetails({ group, client, site, status, dateFormat, onClose, onEdit, onUpdateService, onToggleArchive }) {
   return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
     <section className="client-modal details-modal" role="dialog" aria-modal="true" aria-labelledby="group-detail-title">
       <header className="modal-header"><div className="details-person"><span className="site-icon large-site-icon"><Icon name="extinguisher" size={20}/></span><div><span className="modal-kicker">GROUP DETAILS</span><h2 id="group-detail-title">{group.extinguisherType} · {group.capacity}</h2><p>{group.quantity} extinguishers · {site?.name || "Building unavailable"}</p></div></div><button type="button" className="modal-close" onClick={onClose} aria-label="Close details">×</button></header>
-      <div className="detail-grid"><div><span>Client</span><b>{client?.company || client?.name || "Client unavailable"}</b></div><div><span>Building / site</span><b>{site?.name || "Building unavailable"}</b></div><div><span>Location / floor</span><b>{group.location || "Not specified"}</b></div><div><span>Maintenance status</span><GroupStatus status={status}/></div><div><span>Last service</span><b>{group.lastServiceType || "Not recorded"}{group.lastServiceDate ? ` · ${formatMaintenanceDate(group.lastServiceDate)}` : ""}</b></div><div><span>Next due date</span><b>{formatMaintenanceDate(group.nextDueDate)}</b></div><div className="detail-notes"><span>Notes</span><p>{group.notes || "No notes added."}</p></div></div>
+      <div className="detail-grid"><div><span>Client</span><b>{client?.company || client?.name || "Client unavailable"}</b></div><div><span>Building / site</span><b>{site?.name || "Building unavailable"}</b></div><div><span>Location / floor</span><b>{group.location || "Not specified"}</b></div><div><span>Maintenance status</span><GroupStatus status={status}/></div><div><span>Last service</span><b>{group.lastServiceType || "Not recorded"}{group.lastServiceDate ? ` · ${formatMaintenanceDate(group.lastServiceDate, dateFormat)}` : ""}</b></div><div><span>Next due date</span><b>{formatMaintenanceDate(group.nextDueDate, dateFormat)}</b></div><div className="detail-notes"><span>Notes</span><p>{group.notes || "No notes added."}</p></div></div>
       <div className="modal-footer">{group.archived ? <button type="button" className="secondary-button" onClick={() => onToggleArchive(group.id)}>Restore group</button> : <><button type="button" className="secondary-button" onClick={() => onToggleArchive(group.id)}>Archive group</button><button type="button" className="secondary-button" onClick={() => onUpdateService(group)}>Update service</button></>}<span className="footer-spacer"/><button type="button" className="secondary-button" onClick={onClose}>Close</button><button type="button" className="primary-button" onClick={() => onEdit(group)}>Edit group</button></div>
     </section>
   </div>;
 }
 
 export default function ExtinguisherGroupsPage() {
-  const { clients, sites, setSites, extinguisherGroups: groups, setExtinguisherGroups: setGroups } = useClients();
+  const { clients, sites, setSites, extinguisherGroups: groups, setExtinguisherGroups: setGroups, preferences } = useClients();
   const [activeNav, setActiveNav] = useState("Extinguishers");
   const [scope, setScope] = useState("Active");
   const [clientFilter, setClientFilter] = useState("All clients");
@@ -169,13 +169,13 @@ export default function ExtinguisherGroupsPage() {
     const counts = { quantity: 0, groups: activeGroups.length, overdue: 0, today: 0, upcoming: 0 };
     activeGroups.forEach(group => {
       counts.quantity += group.quantity;
-      const status = getMaintenanceStatus(group.nextDueDate, today);
+      const status = getMaintenanceStatus(group.nextDueDate, today, preferences.upcomingMaintenanceWindowDays);
       if (status === "Overdue") counts.overdue += 1;
       if (status === "Due Today") counts.today += 1;
       if (status === "Upcoming") counts.upcoming += 1;
     });
     return counts;
-  }, [activeGroups, today]);
+  }, [activeGroups, today, preferences.upcomingMaintenanceWindowDays]);
 
   const clientSites = useMemo(() => sites.filter(site => clientFilter === "All clients" || String(site.clientId) === clientFilter), [sites, clientFilter]);
   const visibleGroups = useMemo(() => {
@@ -183,15 +183,15 @@ export default function ExtinguisherGroupsPage() {
     return groups.filter(group => {
       const client = clients.find(item => item.id === group.clientId);
       const site = sites.find(item => item.id === group.siteId);
-      const status = getMaintenanceStatus(group.nextDueDate, today);
+      const status = getMaintenanceStatus(group.nextDueDate, today, preferences.upcomingMaintenanceWindowDays);
       return group.archived === (scope === "Archived")
         && (clientFilter === "All clients" || String(group.clientId) === clientFilter)
         && (siteFilter === "All buildings" || String(group.siteId) === siteFilter)
         && (typeFilter === "All types" || group.extinguisherType === typeFilter)
         && (statusFilter === "All statuses" || status === statusFilter)
         && (!query || [client?.name || "", client?.company || "", site?.name || "", group.location || ""].some(value => value.toLowerCase().includes(query)));
-    }).map(group => ({ group, client: clients.find(item => item.id === group.clientId), site: sites.find(item => item.id === group.siteId), status: getMaintenanceStatus(group.nextDueDate, today) }));
-  }, [groups, clients, sites, scope, clientFilter, siteFilter, typeFilter, statusFilter, search, today]);
+    }).map(group => ({ group, client: clients.find(item => item.id === group.clientId), site: sites.find(item => item.id === group.siteId), status: getMaintenanceStatus(group.nextDueDate, today, preferences.upcomingMaintenanceWindowDays) }));
+  }, [groups, clients, sites, scope, clientFilter, siteFilter, typeFilter, statusFilter, search, today, preferences.upcomingMaintenanceWindowDays]);
 
   function changeClientFilter(value) {
     setClientFilter(value);
@@ -289,8 +289,8 @@ export default function ExtinguisherGroupsPage() {
             <label><span>Maintenance</span><select aria-label="Filter by maintenance status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option>{statusOptions.map(status => <option key={status}>{status}</option>)}</select></label>
           </div>
         </div>
-        <div className="groups-table-wrap"><table className="groups-table"><thead><tr><th>TYPE / CAPACITY</th><th>QTY</th><th>CLIENT</th><th>BUILDING / SITE</th><th>LOCATION</th><th>LAST SERVICE</th><th>NEXT DUE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{visibleGroups.map(({ group, client, site, status }) => <GroupRow key={group.id} group={group} client={client} site={site} status={status} onView={onView} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>)}</tbody></table></div>
-        <div className="groups-mobile-list">{visibleGroups.map(({ group, client, site, status }) => <GroupCard key={group.id} group={group} client={client} site={site} status={status} onView={onView} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>)}</div>
+        <div className="groups-table-wrap"><table className="groups-table"><thead><tr><th>TYPE / CAPACITY</th><th>QTY</th><th>CLIENT</th><th>BUILDING / SITE</th><th>LOCATION</th><th>LAST SERVICE</th><th>NEXT DUE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{visibleGroups.map(({ group, client, site, status }) => <GroupRow key={group.id} group={group} client={client} site={site} status={status} dateFormat={preferences.dateFormat} onView={onView} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>)}</tbody></table></div>
+        <div className="groups-mobile-list">{visibleGroups.map(({ group, client, site, status }) => <GroupCard key={group.id} group={group} client={client} site={site} status={status} dateFormat={preferences.dateFormat} onView={onView} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>)}</div>
         {visibleGroups.length === 0 && <div className="clients-empty"><span className="empty-icon"><Icon name="extinguisher" size={21}/></span><b>No groups found</b><p>Try adjusting the search or filters.</p><button type="button" onClick={() => { setSearch(""); setClientFilter("All clients"); setSiteFilter("All buildings"); setTypeFilter("All types"); setStatusFilter("All statuses"); }}>Clear filters</button></div>}
       </section>
       {notice && <div className="client-notice" role="status"><Icon name="check" size={16}/>{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
@@ -298,6 +298,6 @@ export default function ExtinguisherGroupsPage() {
     </section>
     {formGroup !== undefined && <GroupForm key={formGroup?.id || "new-group"} group={formGroup} clients={clients} sites={sites} onClose={() => setFormGroup(undefined)} onSave={saveGroup}/>}
     {serviceGroup && <ServiceUpdateForm key={serviceGroup.id} group={serviceGroup} onClose={() => setServiceGroup(null)} onSave={saveService}/>}
-    {detailGroup && <GroupDetails group={detailGroup} client={clients.find(client => client.id === detailGroup.clientId)} site={sites.find(site => site.id === detailGroup.siteId)} status={getMaintenanceStatus(detailGroup.nextDueDate, today)} onClose={() => setDetailGroup(null)} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>}
+    {detailGroup && <GroupDetails group={detailGroup} client={clients.find(client => client.id === detailGroup.clientId)} site={sites.find(site => site.id === detailGroup.siteId)} status={getMaintenanceStatus(detailGroup.nextDueDate, today, preferences.upcomingMaintenanceWindowDays)} dateFormat={preferences.dateFormat} onClose={() => setDetailGroup(null)} onEdit={onEdit} onUpdateService={onUpdateService} onToggleArchive={onToggleArchive}/>}
   </DashboardFrame>;
 }
