@@ -10,7 +10,11 @@ function pickFields(record, fields) {
 }
 
 export function escapeCSVCell(value) {
-  return `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const text = String(value ?? "");
+  const formulaLike = /^[\t\r\n ]*[=+\-@]/.test(text);
+  const internationalPhone = /^\s*\+\d/.test(text);
+  const safeText = formulaLike && !internationalPhone ? `'${text}` : text;
+  return `"${safeText.replaceAll('"', '""')}"`;
 }
 
 export function createCSV(headers, rows) {

@@ -94,7 +94,7 @@ export default function SettingsPage() {
 
   function saveProfile(event) {
     event.preventDefault();
-    const result = validateProfile(profileForm, preferenceForm);
+    const result = validateProfile(profileForm, preferences);
     if (result.error) {
       setProfileError(result.error);
       return;

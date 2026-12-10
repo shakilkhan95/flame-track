@@ -54,14 +54,14 @@ function Sidebar({ activeNav, setActiveNav, technicianProfile }) {
     <div className="nav-caption">WORKSPACE</div>
     <nav className="side-nav" aria-label="Main navigation">{navigation.map(item => <NavItem key={item.label} item={item} activeNav={activeNav} setActiveNav={setActiveNav}/>)}</nav>
     <div className="sidebar-bottom"><div className="sidebar-location"><span className="location-mark"><Icon name="map" size={14}/></span><span>Muscat, Oman<small>Local time · GST</small></span></div>
-      <button className="account-button" type="button"><span className="avatar">{initials || "FT"}</span><span className="account-copy"><b>{technicianProfile.name}</b><small>Fire safety technician</small></span><Icon name="more" size={17}/></button>
+      <Link className="account-button" href="/settings" aria-label="Open technician settings"><span className="avatar">{initials || "FT"}</span><span className="account-copy"><b>{technicianProfile.name}</b><small>Fire safety technician</small></span><Icon name="more" size={17}/></Link>
     </div>
   </aside>;
 }
 
 function Header({ activeNav, currentDate, dateFormat, technicianProfile }) {
   const initials = technicianProfile.name.split(" ").filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
-  return <header className="topbar"><div className="topbar-context"><span className="mobile-brand"><Logo/></span><span>Workspace</span><span className="crumb-slash">/</span><b>{activeNav}</b></div><div className="topbar-right"><span className="current-date"><Icon name="calendar" size={15}/>{formatMaintenanceDate(currentDate, dateFormat)}</span><button className="top-icon" type="button" aria-label="Notifications"><Icon name="bell" size={18}/><i/></button><span className="header-avatar">{initials || "FT"}</span></div></header>;
+  return <header className="topbar"><div className="topbar-context"><span className="mobile-brand"><Logo/></span><span>Workspace</span><span className="crumb-slash">/</span><b>{activeNav}</b></div><div className="topbar-right"><span className="current-date"><Icon name="calendar" size={15}/>{currentDate ? formatMaintenanceDate(currentDate, dateFormat) : "—"}</span><span className="header-avatar">{initials || "FT"}</span></div></header>;
 }
 
 function MobileNav({ activeNav, setActiveNav }) {

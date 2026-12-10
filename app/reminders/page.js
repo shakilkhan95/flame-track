@@ -5,22 +5,10 @@ import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import DashboardFrame, { Icon } from "../components/dashboard-frame";
 import { useClients } from "../components/client-data-provider";
 import { formatMaintenanceDate, getDaysUntilDue, getMaintenanceStatus, getMuscatToday, getReminderCounts, getServerDateSnapshot, matchesReminderCategory, subscribeToMuscatDate } from "../lib/maintenance";
-import { createWhatsAppLink, normalizeWhatsAppPhone } from "../lib/whatsapp";
+import { createReminderMessage, createWhatsAppLink, normalizeWhatsAppPhone } from "../lib/whatsapp";
 
 const maintenanceStatuses = ["Overdue", "Due Today", "Upcoming", "Later", "Unscheduled"];
 const extinguisherTypes = ["Dry Powder", "CO2", "Foam", "Water", "Other"];
-
-function reminderMessage(client, site, group, template, dateFormat) {
-  const values = {
-    clientName: client.name,
-    buildingName: site.name,
-    extinguisherType: group.extinguisherType,
-    capacity: group.capacity,
-    quantity: group.quantity,
-    dueDate: formatMaintenanceDate(group.nextDueDate, dateFormat),
-  };
-  return template.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key) => values[key] ?? placeholder);
-}
 
 function StatusBadge({ status }) {
   const tone = status === "Overdue" ? "red" : status === "Due Today" ? "orange" : status === "Upcoming" ? "blue" : status === "Later" ? "green" : "gray";
@@ -33,19 +21,19 @@ function SummaryCard({ label, value, tone, icon }) {
 
 function WhatsAppAction({ client, site, group, messageTemplate, dateFormat, countryCode, compact = false }) {
   const phone = normalizeWhatsAppPhone(client.phone, countryCode);
-  const link = phone && group.nextDueDate ? createWhatsAppLink(client.phone, reminderMessage(client, site, group, messageTemplate, dateFormat), countryCode) : null;
+  const link = phone && group.nextDueDate ? createWhatsAppLink(client.phone, createReminderMessage(client, site, group, messageTemplate, dateFormat), countryCode) : null;
   const unavailableReason = !group.nextDueDate ? "Set a due date before preparing a reminder." : "Add a valid phone number to this client to use WhatsApp.";
   if (!link) return <span className={`whatsapp-unavailable ${compact ? "compact" : ""}`}><button type="button" disabled aria-label={`WhatsApp unavailable for ${client.name}`}><Icon name="whatsapp" size={15}/>{compact ? "WhatsApp" : "Open WhatsApp"}</button><small>{unavailableReason}</small></span>;
   return <a className={`whatsapp-action ${compact ? "compact" : ""}`} href={link} target="_blank" rel="noreferrer" aria-label={`Open a WhatsApp draft for ${client.name}`}><Icon name="whatsapp" size={15}/>{compact ? "WhatsApp" : "Open WhatsApp"}</a>;
 }
 
-function ClientGroupContent({ client, reminders }) {
-  const phoneValid = Boolean(normalizeWhatsAppPhone(client.phone));
+function ClientGroupContent({ client, reminders, countryCode }) {
+  const phoneValid = Boolean(normalizeWhatsAppPhone(client.phone, countryCode));
   return <div className="reminder-client-heading"><span className="reminder-client-avatar">{client.name.split(" ").filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span><span className="reminder-client-copy"><Link href="/clients" aria-label={`View ${client.name} in Clients`}>{client.company || client.name}</Link><small>{client.name} <i/> {client.phone || "No phone number"} <i/> {reminders.length} {reminders.length === 1 ? "reminder" : "reminders"}{!phoneValid && <em>WhatsApp unavailable</em>}</small></span><Link className="directory-link" href="/clients">Client details <span>→</span></Link></div>;
 }
 
-function ClientGroupHeader({ client, reminders }) {
-  return <tr className="reminder-client-group-row"><td colSpan={7}><ClientGroupContent client={client} reminders={reminders}/></td></tr>;
+function ClientGroupHeader({ client, reminders, countryCode }) {
+  return <tr className="reminder-client-group-row"><td colSpan={7}><ClientGroupContent client={client} reminders={reminders} countryCode={countryCode}/></td></tr>;
 }
 
 function ReminderRow({ reminder, onView, preferences }) {
@@ -85,7 +73,7 @@ function ReminderDetails({ reminder, onClose, preferences }) {
 }
 
 function currentDateLabel(today, dateFormat) {
-  return formatMaintenanceDate(today, dateFormat);
+  return today ? formatMaintenanceDate(today, dateFormat) : "—";
 }
 
 export default function RemindersPage() {
@@ -169,9 +157,9 @@ export default function RemindersPage() {
         <div className="reminder-filter-row"><label><span>Extinguisher type</span><select aria-label="Filter by extinguisher type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)}><option>All types</option>{extinguisherTypes.map(type => <option key={type}>{type}</option>)}</select></label><label><span>Maintenance status</span><select aria-label="Filter by maintenance status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option>All statuses</option>{maintenanceStatuses.map(status => <option key={status}>{status}</option>)}</select></label><label className="reminder-sort"><span>Sort</span><select aria-label="Sort by due date" value={sortOrder} onChange={event => setSortOrder(event.target.value)}><option value="nearest">Nearest due date</option><option value="furthest">Furthest due date</option></select></label></div>
 
         <div className="reminders-table-wrap"><table className="reminders-table"><thead><tr><th>BUILDING / SITE</th><th>EXTINGUISHER</th><th>QTY</th><th>LOCATION / FLOOR</th><th>NEXT DUE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
-          {groupedReminders.map(({ client, reminders }) => <Fragment key={client.id}><ClientGroupHeader client={client} reminders={reminders}/>{reminders.map(reminder => <ReminderRow key={reminder.group.id} reminder={reminder} onView={setDetailReminder} preferences={preferences}/>)}</Fragment>)}
+          {groupedReminders.map(({ client, reminders }) => <Fragment key={client.id}><ClientGroupHeader client={client} reminders={reminders} countryCode={preferences.defaultCountryCode}/>{reminders.map(reminder => <ReminderRow key={reminder.group.id} reminder={reminder} onView={setDetailReminder} preferences={preferences}/>)}</Fragment>)}
         </tbody></table></div>
-        <div className="reminders-mobile-list">{groupedReminders.map(({ client, reminders }) => <section className="reminder-mobile-client-group" key={client.id}><ClientGroupContent client={client} reminders={reminders}/>{reminders.map(reminder => <ReminderCard key={reminder.group.id} reminder={reminder} onView={setDetailReminder} preferences={preferences}/>)}</section>)}</div>
+        <div className="reminders-mobile-list">{groupedReminders.map(({ client, reminders }) => <section className="reminder-mobile-client-group" key={client.id}><ClientGroupContent client={client} reminders={reminders} countryCode={preferences.defaultCountryCode}/>{reminders.map(reminder => <ReminderCard key={reminder.group.id} reminder={reminder} onView={setDetailReminder} preferences={preferences}/>)}</section>)}</div>
         {visibleReminders.length === 0 && <div className="clients-empty"><span className="empty-icon"><Icon name="bell" size={21}/></span><b>No reminders found</b><p>Try another category, search, or filter.</p><button type="button" onClick={() => { setCategory("All Reminders"); setTypeFilter("All types"); setStatusFilter("All statuses"); setSearch(""); }}>Clear filters</button></div>}
       </section>
       <footer className="page-footer"><span>FlameTrack <b>·</b> Fire safety, kept simple</span><span>Muscat, Oman <i/> GST</span></footer>

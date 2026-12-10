@@ -4,16 +4,23 @@ export function getMuscatToday() {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-export function subscribeToMuscatDate() {
-  return () => {};
+export function subscribeToMuscatDate(onChange) {
+  const interval = setInterval(onChange, 60_000);
+  return () => clearInterval(interval);
 }
 
 export function getServerDateSnapshot() {
-  return "2026-12-08";
+  return null;
+}
+
+export function isValidDateOnly(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 export function getDaysUntilDue(dueDate, today = getMuscatToday()) {
-  if (!dueDate) return null;
+  if (!isValidDateOnly(dueDate) || !isValidDateOnly(today)) return null;
   const [dueYear, dueMonth, dueDay] = dueDate.split("-").map(Number);
   const [todayYear, todayMonth, todayDay] = today.split("-").map(Number);
   const due = Date.UTC(dueYear, dueMonth - 1, dueDay);
@@ -53,6 +60,7 @@ export function getReminderCounts(reminders, upcomingWindowDays = 30) {
 
 export function formatMaintenanceDate(value, dateFormat = "d MMM yyyy") {
   if (!value) return "Not scheduled";
+  if (!isValidDateOnly(value)) return "Invalid date";
   const [year, month, day] = value.split("-").map(Number);
   if (dateFormat === "dd/MM/yyyy") return `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
   if (dateFormat === "yyyy-MM-dd") return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;

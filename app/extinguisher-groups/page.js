@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import DashboardFrame, { Icon } from "../components/dashboard-frame";
 import { useClients } from "../components/client-data-provider";
-import { formatMaintenanceDate, getMaintenanceStatus, getMuscatToday, getServerDateSnapshot, subscribeToMuscatDate } from "../lib/maintenance";
+import { formatMaintenanceDate, getMaintenanceStatus, getMuscatToday, getServerDateSnapshot, isValidDateOnly, subscribeToMuscatDate } from "../lib/maintenance";
 
 const extinguisherTypes = ["Dry Powder", "CO2", "Foam", "Water", "Other"];
 const serviceTypes = ["Replacement", "Refill", "Inspection", "Maintenance"];
@@ -82,8 +82,8 @@ function GroupForm({ group, clients, sites, onClose, onSave }) {
     if (!form.capacity.trim()) return setError("Enter the extinguisher capacity.");
     if (!Number.isSafeInteger(quantity) || quantity < 1) return setError("Quantity must be a positive whole number.");
     if (form.lastServiceType && !serviceTypes.includes(form.lastServiceType)) return setError("Select a valid service type.");
-    if (form.lastServiceDate && !/^\d{4}-\d{2}-\d{2}$/.test(form.lastServiceDate)) return setError("Enter a valid last service date.");
-    if (form.nextDueDate && !/^\d{4}-\d{2}-\d{2}$/.test(form.nextDueDate)) return setError("Enter a valid due date.");
+    if (form.lastServiceDate && !isValidDateOnly(form.lastServiceDate)) return setError("Enter a valid last service date.");
+    if (form.nextDueDate && !isValidDateOnly(form.nextDueDate)) return setError("Enter a valid due date.");
     onSave({ ...form, clientId: Number(form.clientId), siteId: Number(form.siteId), capacity: form.capacity.trim(), quantity, location: form.location.trim(), notes: form.notes.trim() });
   }
 
@@ -92,7 +92,7 @@ function GroupForm({ group, clients, sites, onClose, onSave }) {
       <header className="modal-header"><div><span className="modal-kicker">EXTINGUISHER GROUP</span><h2 id="group-form-title">{group ? "Edit group" : "Add extinguisher group"}</h2><p>Track quantities and the latest service dates for a building.</p></div><button type="button" className="modal-close" onClick={onClose} aria-label="Close form">×</button></header>
       <form onSubmit={submit} noValidate>
         <div className="client-form-grid">
-          <label className="form-field"><span>Client <i>Required</i></span><select name="clientId" value={form.clientId} onChange={update}><option value="">Select a client</option>{clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name}{client.status === "Archived" ? " (Archived)" : ""}</option>)}</select></label>
+          <label className="form-field"><span>Client <i>Required</i></span><select name="clientId" value={form.clientId} onChange={update}><option value="">Select a client</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}{client.company ? ` (${client.company})` : ""}{client.status === "Archived" ? " (Archived)" : ""}</option>)}</select></label>
           <label className="form-field"><span>Building / site <i>Required</i></span><select name="siteId" value={form.siteId} onChange={update} disabled={!form.clientId}><option value="">{form.clientId ? "Select a building" : "Select a client first"}</option>{availableSites.map(site => <option key={site.id} value={site.id}>{site.name}{site.status === "Archived" ? " (Archived)" : ""}</option>)}</select></label>
           <label className="form-field"><span>Extinguisher type <i>Required</i></span><select name="extinguisherType" value={form.extinguisherType} onChange={update}>{extinguisherTypes.map(type => <option key={type}>{type}</option>)}</select></label>
           <label className="form-field"><span>Capacity <i>Required</i></span><input name="capacity" list="group-capacity-options" value={form.capacity} onChange={update} placeholder="e.g. 6 KG"/><datalist id="group-capacity-options">{capacitySuggestions.map(capacity => <option value={capacity} key={capacity}/>)}</datalist></label>
@@ -120,7 +120,8 @@ function ServiceUpdateForm({ group, onClose, onSave }) {
     event.preventDefault();
     const quantityServiced = Number(form.quantityServiced);
     if (!serviceTypes.includes(form.lastServiceType)) return setError("Select the service that was completed.");
-    if (!form.lastServiceDate) return setError("Enter the service date.");
+    if (!isValidDateOnly(form.lastServiceDate)) return setError("Enter a valid service date.");
+    if (form.nextDueDate && !isValidDateOnly(form.nextDueDate)) return setError("Enter a valid next due date or leave it blank.");
     if (!Number.isSafeInteger(quantityServiced) || quantityServiced < 1 || quantityServiced > group.quantity) return setError(`Enter a whole number from 1 to ${group.quantity}.`);
     onSave({ ...form, quantityServiced });
   }
@@ -200,7 +201,7 @@ export default function ExtinguisherGroupsPage() {
 
   function saveGroup(data) {
     if (formGroup) {
-      if (formGroup.siteId !== data.siteId) {
+      if (!formGroup.archived && formGroup.siteId !== data.siteId) {
         setSites(current => current.map(site => site.id === formGroup.siteId
           ? { ...site, extinguisherGroups: Math.max(0, site.extinguisherGroups - 1) }
           : site.id === data.siteId

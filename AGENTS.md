@@ -41,14 +41,14 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ## Project overview
 
-FlameTrack is a fire extinguisher maintenance tracker intended for a single technician in Oman. The current app is a prototype: Dashboard, Clients, Sites / Buildings, Extinguisher Groups, and Reminders are implemented with sample data and in-memory React state.
+FlameTrack is a fire extinguisher maintenance tracker intended for a single technician in Oman. The current app is a prototype: Dashboard, Clients, Sites / Buildings, Extinguisher Groups, Reminders, and Settings are implemented with sample data and in-memory React state.
 
 Read `docs/ARCHITECTURE.md` before making changes that affect multiple routes, data flow, authentication, or persistence. Treat it as a description of the repository at the time it was written, not as a promise that every listed limitation remains current. Verify important assumptions against the code.
 
 ## Architecture and product boundaries
 
 - Follow the existing Next.js App Router structure, shared `DashboardFrame`, and `ClientDataProvider` patterns where they fit the task.
-- Do not assume that business data is persisted. The current clients, sites, and extinguisher groups are initialized from mock data and held in React Context.
+- Do not assume that business data is persisted. The current clients, sites, extinguisher groups, technician profile, and preferences are initialized from mock data and held in React Context.
 - Keep reminders derived from extinguisher group due dates unless an approved requirement changes that model. Do not create independent reminder records by default.
 - Avoid introducing a new architectural pattern without a concrete requirement and a brief explanation of the tradeoff.
 - Preserve existing route behavior and shared state relationships. Do not rewrite unrelated pages as part of a focused task.
