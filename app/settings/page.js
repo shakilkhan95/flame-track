@@ -3,7 +3,7 @@
 import { useState } from "react";
 import DashboardFrame, { Icon } from "../components/dashboard-frame";
 import { useClients } from "../components/client-data-provider";
-import { defaultWhatsAppMessageTemplate, initialPreferences } from "../data/settings";
+import { defaultWhatsAppMessageTemplate, initialPreferences, initialTechnicianProfile } from "../data/settings";
 import { createCSV, createFlameTrackBackup, clientCSVHeaders, siteCSVHeaders, extinguisherGroupCSVHeaders, getMuscatFilenameDate } from "../lib/settings-export";
 import { normalizeWhatsAppPhone } from "../lib/whatsapp";
 
@@ -12,6 +12,12 @@ const dateFormats = [
   { value: "dd/MM/yyyy", label: "09/12/2026" },
   { value: "yyyy-MM-dd", label: "2026-12-09" },
 ];
+const regionalPreferenceFields = ["defaultCountryCode", "allowInternationalNumbers", "timeZone", "dateFormat"];
+const reminderPreferenceFields = ["upcomingMaintenanceWindowDays", "whatsappMessageTemplate"];
+
+function selectPreferenceFields(source, fields) {
+  return Object.fromEntries(fields.map(field => [field, source[field]]));
+}
 
 function SettingsCard({ title, description, children, className = "" }) {
   return <section className={`settings-card ${className}`}>
@@ -74,9 +80,11 @@ export default function SettingsPage() {
     preferences, setPreferences,
   } = useClients();
   const [profileForm, setProfileForm] = useState(() => copyRecord(technicianProfile));
-  const [preferenceForm, setPreferenceForm] = useState(() => copyRecord(preferences));
+  const [regionalForm, setRegionalForm] = useState(() => selectPreferenceFields(preferences, regionalPreferenceFields));
+  const [reminderForm, setReminderForm] = useState(() => selectPreferenceFields(preferences, reminderPreferenceFields));
   const [profileError, setProfileError] = useState("");
-  const [preferenceError, setPreferenceError] = useState("");
+  const [regionalError, setRegionalError] = useState("");
+  const [reminderError, setReminderError] = useState("");
   const [notice, setNotice] = useState(null);
 
   function updateProfile(event) {
@@ -85,10 +93,10 @@ export default function SettingsPage() {
     setNotice(null);
   }
 
-  function updatePreference(event) {
+  function updatePreference(event, setForm, setError) {
     const { name, value, type, checked } = event.target;
-    setPreferenceForm(current => ({ ...current, [name]: type === "checkbox" ? checked : name === "upcomingMaintenanceWindowDays" ? Number(value) : value }));
-    setPreferenceError("");
+    setForm(current => ({ ...current, [name]: type === "checkbox" ? checked : name === "upcomingMaintenanceWindowDays" ? Number(value) : value }));
+    setError("");
     setNotice(null);
   }
 
@@ -106,47 +114,66 @@ export default function SettingsPage() {
   }
 
   function resetProfile() {
-    setProfileForm(copyRecord(technicianProfile));
+    const defaults = copyRecord(initialTechnicianProfile);
+    setTechnicianProfile(defaults);
+    setProfileForm(defaults);
     setProfileError("");
-    setNotice({ type: "info", message: "Unsaved profile changes were discarded." });
+    setNotice({ type: "info", message: "Technician profile reset to its defaults for this session." });
   }
 
-  function savePreferences(event) {
+  function saveRegionalPreferences(event) {
     event.preventDefault();
-    if (!/^\+[1-9]\d{0,3}$/.test(preferenceForm.defaultCountryCode.trim())) {
-      setPreferenceError("Enter a country calling code such as +968.");
+    if (!/^\+[1-9]\d{0,3}$/.test(regionalForm.defaultCountryCode.trim())) {
+      setRegionalError("Enter a country calling code such as +968.");
       return;
     }
-    if (![14, 30, 60, 90].includes(preferenceForm.upcomingMaintenanceWindowDays)) {
-      setPreferenceError("Choose a supported upcoming maintenance window.");
-      return;
-    }
-    if (!dateFormats.some(format => format.value === preferenceForm.dateFormat)) {
-      setPreferenceError("Choose a supported date format.");
-      return;
-    }
-    if (!preferenceForm.whatsappMessageTemplate.trim()) {
-      setPreferenceError("The WhatsApp reminder template cannot be empty.");
+    if (!dateFormats.some(format => format.value === regionalForm.dateFormat)) {
+      setRegionalError("Choose a supported date format.");
       return;
     }
 
-    const savedPreferences = { ...preferenceForm, defaultCountryCode: preferenceForm.defaultCountryCode.trim() };
-    setPreferences(savedPreferences);
-    setPreferenceForm(savedPreferences);
-    setPreferenceError("");
-    setNotice({ type: "success", message: "Preferences saved for this application session." });
+    const savedRegionalPreferences = { ...regionalForm, defaultCountryCode: regionalForm.defaultCountryCode.trim() };
+    setPreferences(current => ({ ...current, ...savedRegionalPreferences }));
+    setRegionalForm(savedRegionalPreferences);
+    setRegionalError("");
+    setNotice({ type: "success", message: "Regional preferences saved for this application session." });
   }
 
-  function resetPreferences() {
-    const defaults = copyRecord(initialPreferences);
-    setPreferences(defaults);
-    setPreferenceForm(defaults);
-    setPreferenceError("");
-    setNotice({ type: "info", message: "Preferences were reset to their defaults for this session." });
+  function resetRegionalPreferences() {
+    const defaults = selectPreferenceFields(initialPreferences, regionalPreferenceFields);
+    setPreferences(current => ({ ...current, ...defaults }));
+    setRegionalForm(defaults);
+    setRegionalError("");
+    setNotice({ type: "info", message: "Regional preferences reset to their defaults for this session." });
+  }
+
+  function saveReminderPreferences(event) {
+    event.preventDefault();
+    if (![14, 30, 60, 90].includes(reminderForm.upcomingMaintenanceWindowDays)) {
+      setReminderError("Choose a supported upcoming maintenance window.");
+      return;
+    }
+    if (!reminderForm.whatsappMessageTemplate.trim()) {
+      setReminderError("The WhatsApp reminder template cannot be empty.");
+      return;
+    }
+
+    setPreferences(current => ({ ...current, ...reminderForm }));
+    setReminderError("");
+    setNotice({ type: "success", message: "Reminder preferences saved for this application session." });
+  }
+
+  function resetReminderPreferences() {
+    const defaults = selectPreferenceFields(initialPreferences, reminderPreferenceFields);
+    setPreferences(current => ({ ...current, ...defaults }));
+    setReminderForm(defaults);
+    setReminderError("");
+    setNotice({ type: "info", message: "Reminder preferences reset to their defaults for this session." });
   }
 
   function resetMessageTemplate() {
-    setPreferenceForm(current => ({ ...current, whatsappMessageTemplate: defaultWhatsAppMessageTemplate }));
+    setReminderForm(current => ({ ...current, whatsappMessageTemplate: defaultWhatsAppMessageTemplate }));
+    setReminderError("");
     setNotice({ type: "info", message: "Default message restored in the form. Save preferences to apply it." });
   }
 
@@ -171,7 +198,7 @@ export default function SettingsPage() {
         filename: `flametrack-buildings-${date}.csv`,
         content: `\uFEFF${createCSV(siteCSVHeaders, sites)}`,
         mimeType: "text/csv;charset=utf-8",
-        label: "Buildings / sites CSV",
+        label: "Sites / Buildings CSV",
         count: sites.length,
       },
       groups: {
@@ -212,34 +239,34 @@ export default function SettingsPage() {
           <form onSubmit={saveProfile} noValidate>
             <div className="settings-form-grid">
               <label className="settings-field"><span>Technician name <i>Required</i></span><input name="name" value={profileForm.name} onChange={updateProfile} autoComplete="name" required/></label>
-              <label className="settings-field"><span>Phone number <i>Required</i></span><input name="phone" type="tel" value={profileForm.phone} onChange={updateProfile} autoComplete="tel" placeholder="+968 9214 6380" required/><small>Use {preferenceForm.defaultCountryCode} or include an international calling code.</small></label>
+              <label className="settings-field"><span>Phone number <i>Required</i></span><input name="phone" type="tel" value={profileForm.phone} onChange={updateProfile} autoComplete="tel" placeholder="+968 9214 6380" required/><small>Use {preferences.defaultCountryCode} or include an international calling code.</small></label>
               <label className="settings-field"><span>Email address <small>Optional</small></span><input name="email" type="email" value={profileForm.email} onChange={updateProfile} autoComplete="email" placeholder="name@example.com"/></label>
               <label className="settings-field"><span>Company name <small>Optional</small></span><input name="companyName" value={profileForm.companyName} onChange={updateProfile} autoComplete="organization" placeholder="Company or service name"/></label>
             </div>
             {profileError && <p className="settings-form-error" role="alert">{profileError}</p>}
-            <div className="settings-actions"><button className="settings-secondary-button" type="button" onClick={resetProfile}>Reset</button><button className="settings-primary-button" type="submit">Save profile</button></div>
+            <div className="settings-actions"><button className="settings-secondary-button" type="button" onClick={resetProfile}>Reset profile</button><button className="settings-primary-button" type="submit">Save profile</button></div>
           </form>
         </SettingsCard>
 
         <SettingsCard title="Regional preferences" description="Set the defaults used for contact details and dates.">
-          <form onSubmit={savePreferences} noValidate>
+          <form onSubmit={saveRegionalPreferences} noValidate>
             <div className="settings-form-grid">
-              <label className="settings-field"><span>Default country calling code</span><input name="defaultCountryCode" type="tel" value={preferenceForm.defaultCountryCode} onChange={updatePreference} placeholder="+968"/><small>Oman (+968) is the default. Use + and 1–4 digits.</small></label>
+              <label className="settings-field"><span>Default country calling code</span><input name="defaultCountryCode" type="tel" value={regionalForm.defaultCountryCode} onChange={event => updatePreference(event, setRegionalForm, setRegionalError)} placeholder="+968"/><small>Oman (+968) is the default. Use + and 1–4 digits.</small></label>
               <label className="settings-field settings-readonly-field"><span>Time zone</span><input value="Asia/Muscat" readOnly aria-readonly="true"/><small>Maintenance dates use Oman local time.</small></label>
-              <label className="settings-field"><span>Date format</span><select name="dateFormat" value={preferenceForm.dateFormat} onChange={updatePreference}>{dateFormats.map(format => <option value={format.value} key={format.value}>{format.label}</option>)}</select></label>
-              <label className="settings-checkbox-field"><input name="allowInternationalNumbers" type="checkbox" checked={preferenceForm.allowInternationalNumbers} onChange={updatePreference}/><span><b>Allow international phone numbers</b><small>Accept numbers with a country calling code other than the default.</small></span></label>
+              <label className="settings-field"><span>Date format</span><select name="dateFormat" value={regionalForm.dateFormat} onChange={event => updatePreference(event, setRegionalForm, setRegionalError)}>{dateFormats.map(format => <option value={format.value} key={format.value}>{format.label}</option>)}</select></label>
+              <label className="settings-checkbox-field"><input name="allowInternationalNumbers" type="checkbox" checked={regionalForm.allowInternationalNumbers} onChange={event => updatePreference(event, setRegionalForm, setRegionalError)}/><span><b>Allow international phone numbers</b><small>Accept numbers with a country calling code other than the default.</small></span></label>
             </div>
-            {preferenceError && <p className="settings-form-error" role="alert">{preferenceError}</p>}
-            <div className="settings-actions"><button className="settings-secondary-button" type="button" onClick={resetPreferences}>Reset preferences</button><button className="settings-primary-button" type="submit">Save preferences</button></div>
+            {regionalError && <p className="settings-form-error" role="alert">{regionalError}</p>}
+            <div className="settings-actions"><button className="settings-secondary-button" type="button" onClick={resetRegionalPreferences}>Reset regional preferences</button><button className="settings-primary-button" type="submit">Save regional preferences</button></div>
           </form>
         </SettingsCard>
 
         <SettingsCard title="Reminder preferences" description="Choose the upcoming window and edit your WhatsApp draft template." className="settings-reminder-card">
-          <form onSubmit={savePreferences} noValidate>
-            <label className="settings-field settings-window-field"><span>Upcoming maintenance window</span><select name="upcomingMaintenanceWindowDays" value={preferenceForm.upcomingMaintenanceWindowDays} onChange={updatePreference}><option value={14}>14 days</option><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select><small>Used by the Extinguisher Groups and Reminders pages to label upcoming due dates.</small></label>
-            <label className="settings-field settings-template-field"><span>Default WhatsApp reminder message</span><textarea name="whatsappMessageTemplate" value={preferenceForm.whatsappMessageTemplate} onChange={updatePreference} rows={9} maxLength={1200}/><small>Placeholders: <code>{"{{clientName}}"}</code>, <code>{"{{buildingName}}"}</code>, <code>{"{{extinguisherType}}"}</code>, <code>{"{{capacity}}"}</code>, <code>{"{{quantity}}"}</code>, and <code>{"{{dueDate}}"}</code>.</small></label>
-            {preferenceError && <p className="settings-form-error" role="alert">{preferenceError}</p>}
-            <div className="settings-actions settings-reminder-actions"><button className="settings-text-button" type="button" onClick={resetMessageTemplate}>Reset message template</button><span className="settings-actions-spacer"/><button className="settings-secondary-button" type="button" onClick={resetPreferences}>Reset preferences</button><button className="settings-primary-button" type="submit">Save preferences</button></div>
+          <form onSubmit={saveReminderPreferences} noValidate>
+            <label className="settings-field settings-window-field"><span>Upcoming maintenance window</span><select name="upcomingMaintenanceWindowDays" value={reminderForm.upcomingMaintenanceWindowDays} onChange={event => updatePreference(event, setReminderForm, setReminderError)}><option value={14}>14 days</option><option value={30}>30 days</option><option value={60}>60 days</option><option value={90}>90 days</option></select><small>Used by the Extinguisher Groups and Reminders pages to label upcoming due dates.</small></label>
+            <label className="settings-field settings-template-field"><span>Default WhatsApp reminder message</span><textarea name="whatsappMessageTemplate" value={reminderForm.whatsappMessageTemplate} onChange={event => updatePreference(event, setReminderForm, setReminderError)} rows={9} maxLength={1200}/><small>Placeholders: <code>{"{{clientName}}"}</code>, <code>{"{{buildingName}}"}</code>, <code>{"{{extinguisherType}}"}</code>, <code>{"{{capacity}}"}</code>, <code>{"{{quantity}}"}</code>, and <code>{"{{dueDate}}"}</code>.</small></label>
+            {reminderError && <p className="settings-form-error" role="alert">{reminderError}</p>}
+            <div className="settings-actions settings-reminder-actions"><button className="settings-text-button" type="button" onClick={resetMessageTemplate}>Reset message template</button><span className="settings-actions-spacer"/><button className="settings-secondary-button" type="button" onClick={resetReminderPreferences}>Reset reminder preferences</button><button className="settings-primary-button" type="submit">Save reminder preferences</button></div>
           </form>
         </SettingsCard>
 
@@ -247,7 +274,7 @@ export default function SettingsPage() {
           <div className="settings-export-list">
             <div className="settings-export-row"><span><b>All application data</b><small>JSON backup with profile, preferences, and related record IDs.</small></span><button type="button" onClick={() => exportData("json")}>Export JSON <Icon name="arrow" size={14}/></button></div>
             <div className="settings-export-row"><span><b>Clients</b><small>Names, contact fields, status, and client IDs.</small></span><button type="button" onClick={() => exportData("clients")}>Export CSV <Icon name="arrow" size={14}/></button></div>
-            <div className="settings-export-row"><span><b>Buildings / sites</b><small>Building details with associated client IDs.</small></span><button type="button" onClick={() => exportData("sites")}>Export CSV <Icon name="arrow" size={14}/></button></div>
+            <div className="settings-export-row"><span><b>Sites / Buildings</b><small>Building details with associated client IDs.</small></span><button type="button" onClick={() => exportData("sites")}>Export CSV <Icon name="arrow" size={14}/></button></div>
             <div className="settings-export-row"><span><b>Extinguisher groups</b><small>Group details with client and building IDs; no serial numbers.</small></span><button type="button" onClick={() => exportData("groups")}>Export CSV <Icon name="arrow" size={14}/></button></div>
           </div>
           <p className="settings-export-safety">Exports include business contact information but exclude authentication credentials and secrets.</p>
