@@ -1,13 +1,15 @@
 import { betterAuth } from "better-auth";
-import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { db, mongoClient } from "./mongodb";
+import { getServerEnvironment } from "./env";
 
-const client = new MongoClient(process.env.MONGODB_URI);
-const db = client.db(process.env.MONGODB_DB_NAME);
+const { betterAuthSecret, betterAuthUrl } = getServerEnvironment();
 
 export const auth = betterAuth({
+  baseURL: betterAuthUrl,
+  secret: betterAuthSecret,
   database: mongodbAdapter(db, {
-    client,
+    client: mongoClient,
   }),
   emailAndPassword: { 
     enabled: true, 
