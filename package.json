@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "bootstrap:technician": "node --import ./scripts/register-server-only-loader.mjs ./scripts/bootstrap-technician.mjs",
+    "test:bootstrap-safety": "node --import ./scripts/register-server-only-loader.mjs ./scripts/test-bootstrap-safety.mjs"
   },
   "dependencies": {
     "@better-auth/mongo-adapter": "^1.7.30",
